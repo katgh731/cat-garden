@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f5fb">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:">
+<title>貓咪花園 · 邏輯益智遊戲</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="puzzles.js"></script>
+<script defer src="levels.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <div class="brand"><span class="brand-icon" aria-hidden="true">🐾</span><span>貓咪花園<small>CAT GARDEN</small></span></div>
+  <button class="outline" id="openLevels">▦ <span>關卡選擇</span></button>
+</div></header>
+<main>
+  <section class="play" aria-labelledby="levelTitle">
+    <div class="game-top">
+      <div><span class="eyebrow" id="difficulty"></span><h1 id="levelTitle">第 1 關</h1></div>
+      <div class="stats">
+        <div class="stat"><span aria-hidden="true">🐱</span> <strong id="progress"></strong></div>
+        <div class="stat hearts" id="hearts"></div>
+      </div>
+    </div>
+    <div class="board-wrap"><div id="board" aria-label="遊戲棋盤"></div></div>
+    <div class="toolbar" aria-label="棋盤操作">
+      <button id="catMode" class="mode" aria-pressed="true"><span aria-hidden="true">🐾</span> 放貓咪</button>
+      <button id="markMode" class="mode" aria-pressed="false"><span aria-hidden="true">×</span> 標記空格</button>
+      <button id="hint" class="outline"><span aria-hidden="true">✧</span> 提示</button>
+    </div>
+    <div class="game-bottom"><p id="status" role="status"></p><button class="text-button" id="reset">↻ 重玩</button></div>
+  </section>
+  <aside>
+    <section class="guide" aria-labelledby="rulesTitle">
+      <div class="guide-heading"><span class="guide-icon" aria-hidden="true">✿</span><h2 id="rulesTitle">花園守則</h2></div>
+      <ol>
+        <li><span class="rule-icon region" aria-hidden="true">◈</span><div><strong>每個色區一隻</strong><p>每片同色的區域剛好住一隻貓。</p></div></li>
+        <li><span class="rule-icon row" aria-hidden="true">▦</span><div><strong>每橫列、每直欄一隻</strong><p>橫向和直向，都剛好有一隻貓。</p></div></li>
+        <li><span class="rule-icon apart" aria-hidden="true">↗</span><div><strong>貓咪不能相鄰</strong><p>上下左右和斜角都不能相碰。</p></div></li>
+      </ol>
+    </section>
+    <section class="note"><div class="note-copy"><h2>留下小記號</h2><p>用「標記空格」排除位置。電腦上也可以按滑鼠右鍵。</p></div><span class="note-cat" aria-hidden="true">🐈</span></section>
+  </aside>
+</main>
+<footer>貓咪花園 <span>✦</span> 瀏覽器自動儲存進度</footer>
+<dialog id="levelsDialog"><div class="dialog-heading"><h2>關卡選擇</h2><form method="dialog"><button class="outline" aria-label="關閉">×</button></form></div><div id="levelList"></div></dialog>
+<dialog id="resultDialog"><div class="dialog-heading"><h2 id="resultTitle"></h2><form method="dialog"><button class="outline" aria-label="關閉">×</button></form></div><p id="resultText"></p><button class="primary" id="resultAction"></button></dialog>
+</body>
+</html>
