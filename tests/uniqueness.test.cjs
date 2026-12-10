@@ -13,7 +13,9 @@ function legalRowAndColumnLayouts(size) {
   const layouts = [];
   function permute(row) {
     if (row === size) {
-      layouts.push(columns.map((column, index) => index * size + column));
+      if (columns.every((column, index) => index === 0 || Math.abs(column - columns[index - 1]) > 1)) {
+        layouts.push(columns.map((column, index) => index * size + column));
+      }
       return;
     }
     for (let next = row; next < size; next++) {
@@ -52,7 +54,11 @@ for (const [tier, size] of [5, 7, 9].entries()) {
       const matches = layouts.filter(layout => new Set(layout.map(cell => regions[cell])).size === size);
       assert.equal(matches.length, 1, level);
       assert.deepEqual(solve(regions, size), matches, level);
-      assert(matches[0].some((cell, row) => row > 0 && Math.abs(cell % size - matches[0][row - 1] % size) === 1), level);
     }
   });
 }
+
+test('a board that forces diagonal neighbors has no legal solution', () => {
+  const regions = Array.from(['02222', '21222', '22322', '22242', '22222'].join(''), Number);
+  assert.equal(solve(regions, 5).length, 0);
+});
