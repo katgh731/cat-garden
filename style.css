@@ -20,8 +20,6 @@ h1,h2,p{margin:0}
 h1{font-size:31px;line-height:1.25;margin-top:5px}
 .stats{display:flex;gap:7px}
 .stat{font-size:14px;white-space:nowrap;border-radius:999px;background:#f5f0fb;padding:7px 10px}
-.hearts{color:#b83366;letter-spacing:.09em}
-.hearts .lost{color:#796c86}
 .board-wrap{display:grid;place-items:center;background:#f6f1fa;padding:14px;margin:19px 0 15px;border-radius:17px}
 #board{width:min(100%,410px);display:grid;gap:4px;grid-template-columns:repeat(var(--size),minmax(0,1fr));container-type:inline-size}
 #board.marking{touch-action:none;user-select:none;-webkit-user-select:none}

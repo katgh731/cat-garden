@@ -39,7 +39,7 @@ function makeAttempt(kind, day) {
   const { regions } = makePuzzle(size, seed);
   return {
     id: kind === 'daily' ? 'daily-' + day : 'free-' + crypto.getRandomValues(new Uint32Array(2)).join('-'),
-    kind, day, size, regions, found: [], hinted: [], marks: [], lives: 3,
+    kind, day, size, regions, found: [], hinted: [], marks: [],
     startedAt: Date.now(), complete: false
   };
 }
@@ -130,17 +130,15 @@ function render(message, persist = true) {
     button.setAttribute('aria-label', '第 ' + (Math.floor(cell / size) + 1) + ' 橫列，第 ' + (cell % size + 1) + ' 直欄，' + '色區 ' + (regions[cell] + 1) + state);
   });
   byId('progress').textContent = attempt.found.length + ' / ' + size;
-  byId('hearts').innerHTML = '<span aria-hidden="true">' + '♥'.repeat(attempt.lives) + '<span class="lost">' + '♡'.repeat(3-attempt.lives) + '</span></span>';
-  byId('hearts').setAttribute('aria-label', '剩餘 ' + attempt.lives + ' 顆愛心');
   const hintsLeft = 2 - attempt.hinted.length;
-  byId('hint').disabled = !hintsLeft || !attempt.lives || attempt.complete;
+  byId('hint').disabled = !hintsLeft || attempt.complete;
   byId('hint').textContent = '✧ 提示 (' + hintsLeft + ')';
   byId('reset').hidden = attempt.complete;
   byId('nextFree').hidden = attempt.kind !== 'free';
   byId('catMode').setAttribute('aria-pressed', mode === 'cat');
   byId('markMode').setAttribute('aria-pressed', mode === 'mark');
-  board.classList.toggle('marking', mode === 'mark' && attempt.lives > 0 && !attempt.complete);
-  byId('status').textContent = message ?? (attempt.complete ? '所有貓咪都找到了！' : !attempt.lives ? '愛心用完了，可以重玩這一關。' : mode === 'cat' ? '點選格子，找出藏起來的貓咪。' : '按住並拖曳可標記多格，從 × 開始拖曳可連續取消。');
+  board.classList.toggle('marking', mode === 'mark' && !attempt.complete);
+  byId('status').textContent = message ?? (attempt.complete ? '所有貓咪都找到了！' : mode === 'cat' ? '點選格子，找出藏起來的貓咪。' : '按住並拖曳可標記多格，從 × 開始拖曳可連續取消。');
   if (persist) store();
 }
 
@@ -214,7 +212,7 @@ function reveal(cell, message) {
     tick();
   }
   render(attempt.complete ? undefined : message);
-  if (attempt.complete) showResult(true);
+  if (attempt.complete) showResult();
 }
 
 function describeMistake(cell) {
@@ -235,7 +233,7 @@ function describeMistake(cell) {
 }
 
 function play(cell, action) {
-  if (attempt.complete || !attempt.lives || attempt.found.includes(cell)) return;
+  if (attempt.complete || attempt.found.includes(cell)) return;
   if (action === 'mark') {
     setMark(cell, !attempt.marks.includes(cell));
     render();
@@ -246,36 +244,30 @@ function play(cell, action) {
     return;
   }
   setMark(cell, true);
-  attempt.lives--;
   const button = cellButtons[cell];
   button.classList.add('mistake');
   setTimeout(() => button.classList.remove('mistake'), 450);
-  const reason = describeMistake(cell);
-  render(reason + '扣掉一顆愛心。');
-  if (!attempt.lives) showResult(false, reason);
+  render(describeMistake(cell));
 }
 
 function restart() {
   if (attempt.complete) return;
   attempt.found = [...attempt.hinted];
   attempt.marks = [];
-  attempt.lives = 3;
   mode = 'cat';
   render();
 }
 
-function showResult(won, reason) {
-  byId('resultTitle').textContent = won ? '找到所有貓咪了！' : '再試一次？';
+function showResult() {
+  byId('resultTitle').textContent = '找到所有貓咪了！';
   const record = save.history[attempt.id];
   const daily = attempt.kind === 'daily';
-  byId('resultText').textContent = won
-    ? '本關獲得 ' + record.points + ' 分' + (daily ? '（計時倍率 ×' + record.multiplier + '）' : '') + '。'
-    : reason + '愛心用完了，重玩會恢復三顆愛心。';
-  byId('resultAction').textContent = won ? (daily ? '返回首頁' : '再玩一關') : '重玩本關';
+  byId('resultText').textContent = '本關獲得 ' + record.points + ' 分' +
+    (daily ? '（計時倍率 ×' + record.multiplier + '）' : '') + '。';
+  byId('resultAction').textContent = daily ? '返回首頁' : '再玩一關';
   byId('resultAction').onclick = () => {
     byId('resultDialog').close();
-    if (!won) restart();
-    else if (daily) showHome();
+    if (daily) showHome();
     else start('free', true);
   };
   byId('resultDialog').showModal();
@@ -327,7 +319,7 @@ byId('reset').onclick = restart;
 byId('catMode').onclick = () => { if (attempt) { mode = 'cat'; render(); } };
 byId('markMode').onclick = () => { if (attempt) { mode = 'mark'; render(); } };
 byId('hint').onclick = () => {
-  if (!attempt || attempt.complete || !attempt.lives || attempt.hinted.length >= 2) return;
+  if (!attempt || attempt.complete || attempt.hinted.length >= 2) return;
   const remaining = cats.filter(cell => !attempt.found.includes(cell));
   const cell = remaining[Math.floor(Math.random() * remaining.length)];
   attempt.hinted.push(cell);
