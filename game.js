@@ -113,6 +113,23 @@ function reveal(cell, message) {
   if (attempt.complete) showResult(true);
 }
 
+function describeMistake(cell) {
+  const row = Math.floor(cell / size);
+  const column = cell % size;
+  for (const other of attempt.found) {
+    const otherRow = Math.floor(other / size);
+    const otherColumn = other % size;
+    const position = '第 ' + (otherRow + 1) + ' 列第 ' + (otherColumn + 1) + ' 欄的貓咪';
+    if (row === otherRow) return '這一橫列已有貓咪。';
+    if (column === otherColumn) return '這一直欄已有貓咪。';
+    if (Math.abs(row - otherRow) === 1 && Math.abs(column - otherColumn) === 1) {
+      return '這格與' + position + '斜角相鄰。';
+    }
+    if (regions[cell] === regions[other]) return '這個色區已有貓咪。';
+  }
+  return '在這格放貓後，剩下的格子無法同時滿足三條規則。';
+}
+
 function play(cell, action) {
   if (attempt.complete || !attempt.lives || attempt.found.includes(cell)) return;
   const mark = attempt.marks.indexOf(cell);
@@ -131,14 +148,15 @@ function play(cell, action) {
   const button = cellButtons[cell];
   button.classList.add('mistake');
   setTimeout(() => button.classList.remove('mistake'), 450);
-  render(attempt.lives ? '這格是空的，扣掉一顆愛心。' : undefined);
-  if (!attempt.lives) showResult(false);
+  const reason = describeMistake(cell);
+  render(reason + '扣掉一顆愛心。');
+  if (!attempt.lives) showResult(false, reason);
 }
 
-function showResult(won) {
+function showResult(won, reason) {
   const last = tier === levels.length - 1 && index === levels[tier].length - 1;
   byId('resultTitle').textContent = won ? '找到所有貓咪了！' : '再試一次？';
-  byId('resultText').textContent = won ? '這一關已完成。' : '愛心用完了。重玩會恢復三顆愛心。';
+  byId('resultText').textContent = won ? '這一關已完成。' : reason + '愛心用完了，重玩會恢復三顆愛心。';
   byId('resultAction').textContent = won ? (last ? '選擇關卡' : '下一關') : '重玩本關';
   byId('resultAction').onclick = () => {
     byId('resultDialog').close();
