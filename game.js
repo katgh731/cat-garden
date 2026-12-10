@@ -2,52 +2,81 @@
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
-const palette = ['#e7c9fb','#fbd3db','#c7ebd7','#ffe5a8','#c9ddfa','#fecfb4','#aee5e5','#f8c6ed','#dceaa9'];
-const names = ['薰衣草紫','玫瑰粉','薄荷綠','蜂蜜黃','晴空藍','蜜桃橘','湖水青','蘭花粉','嫩芽綠'];
-const tiers = ['入門','進階','挑戰'];
-const storageKey = 'cat-garden-v1';
-let save = { current: [0, 0], puzzles: {} };
-try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
-  if (stored && Array.isArray(stored.current) && stored.puzzles) save = stored;
-} catch {}
+const palette = ['#e7c9fb','#fbd3db','#c7ebd7','#ffe5a8','#c9ddfa','#fecfb4','#aee5e5','#f8c6ed','#dceaa9','#e9dbc8','#d2cdfa','#bedfe7','#e6c3ad'];
+const storageKey = 'cat-garden-random-v1';
+let save = { free: null, daily: {}, history: {} };
 
-let tier, index, size, regions, cats, given, attempt;
+function syncSave() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey));
+    if (stored?.daily && stored.history) save = stored;
+  } catch {}
+}
+
+let size, regions, cats, attempt;
 let mode = 'cat';
 let stroke;
 const cellButtons = [];
 
 function store() {
+  if (attempt.kind === 'daily') save.daily[attempt.day] = attempt;
+  else save.free = attempt;
   try { localStorage.setItem(storageKey, JSON.stringify(save)); } catch {}
 }
 
-function createAttempt() {
-  return { found: [...given], marks: [], lives: 3, hints: 1, complete: false };
+function dateKey(date = new Date()) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map(part => String(part).padStart(2, '0')).join('-');
 }
 
-function load(nextTier, nextIndex, restart = false) {
-  const nextSize = 5 + 2 * nextTier;
-  const nextRegions = [...levels[nextTier][nextIndex]].map(Number);
-  const solutions = solve(nextRegions, nextSize);
+function dailySeed(day) {
+  return [...day].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0;
+}
+
+function makeAttempt(kind, day) {
+  const seed = kind === 'daily' ? dailySeed(day) : crypto.getRandomValues(new Uint32Array(1))[0];
+  const size = 7 + (seed % 7);
+  const { regions } = makePuzzle(size, seed);
+  return {
+    id: kind === 'daily' ? 'daily-' + day : 'free-' + crypto.getRandomValues(new Uint32Array(2)).join('-'),
+    kind, day, size, regions, found: [], hinted: [], marks: [], lives: 3,
+    startedAt: Date.now(), complete: false
+  };
+}
+
+function elapsedSeconds(game, now = Date.now()) {
+  return Math.max(0, Math.ceil(((game.finishedAt ?? now) - game.startedAt) / 1000));
+}
+
+function scoreFor(size, hints, seconds) {
+  const multiplier = seconds == null ? 1 : seconds <= 180 ? 5 : seconds <= 300 ? 3 : seconds <= 600 ? 2 : 1;
+  return { points: (size * 10 - hints * 10) * multiplier, multiplier };
+}
+
+function tick() {
+  if (attempt?.kind !== 'daily' || byId('gameScreen').hidden) return;
+  const seconds = elapsedSeconds(attempt);
+  byId('timer').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function openGame(game) {
+  const solutions = solve(game.regions, game.size);
   if (solutions.length !== 1) {
-    const number = nextTier * levels[0].length + nextIndex + 1;
-    byId('status').textContent = '第 ' + number + ' 關沒有唯一解，無法開啟。';
+    byId('startStatus').textContent = '這道題沒有唯一解，無法開啟。';
     return;
   }
-  tier = nextTier;
-  index = nextIndex;
-  size = nextSize;
-  regions = nextRegions;
+  attempt = game;
+  size = game.size;
+  regions = game.regions;
   [cats] = solutions;
-  given = index === 0 ? [cats[Math.floor(size / 2)]] : [];
-  const key = tier + ':' + index;
-  if (restart || !save.puzzles[key]) save.puzzles[key] = createAttempt();
-  attempt = save.puzzles[key];
-  save.current = [tier, index];
   mode = 'cat';
   stroke = undefined;
-  byId('difficulty').textContent = tiers[tier] + ' · ' + size + ' × ' + size;
-  byId('levelTitle').textContent = '第 ' + (tier * levels[0].length + index + 1) + ' 關';
+  byId('difficulty').textContent = game.kind === 'daily' ? game.day : '隨機關卡';
+  byId('levelTitle').textContent = size + ' × ' + size;
+  byId('timer').hidden = game.kind !== 'daily';
+  byId('startScreen').hidden = true;
+  byId('gameScreen').hidden = false;
+  byId('goHome').hidden = false;
   board.style.setProperty('--size', size);
   cellButtons.length = 0;
   board.replaceChildren();
@@ -86,28 +115,33 @@ function load(nextTier, nextIndex, restart = false) {
     board.append(button);
   });
   render();
+  tick();
+  byId('levelTitle').focus();
 }
 
-function render(message) {
+function render(message, persist = true) {
   cellButtons.forEach((button, cell) => {
     const found = attempt.found.includes(cell);
     const marked = attempt.marks.includes(cell) || (attempt.complete && !found);
     button.lastElementChild.textContent = found ? '🐱' : marked ? '×' : '';
-    button.classList.toggle('given', given.includes(cell));
+    button.classList.toggle('given', attempt.hinted.includes(cell));
     button.classList.toggle('marked', marked && !found);
-    const state = found ? (given.includes(cell) ? '，已提示的貓咪' : '，已找到貓咪') : marked ? '，已標記空格' : '';
-    button.setAttribute('aria-label', '第 ' + (Math.floor(cell / size) + 1) + ' 橫列，第 ' + (cell % size + 1) + ' 直欄，' + names[regions[cell]] + state);
+    const state = found ? (attempt.hinted.includes(cell) ? '，已提示的貓咪' : '，已找到貓咪') : marked ? '，已標記空格' : '';
+    button.setAttribute('aria-label', '第 ' + (Math.floor(cell / size) + 1) + ' 橫列，第 ' + (cell % size + 1) + ' 直欄，' + '色區 ' + (regions[cell] + 1) + state);
   });
   byId('progress').textContent = attempt.found.length + ' / ' + size;
   byId('hearts').innerHTML = '<span aria-hidden="true">' + '♥'.repeat(attempt.lives) + '<span class="lost">' + '♡'.repeat(3-attempt.lives) + '</span></span>';
   byId('hearts').setAttribute('aria-label', '剩餘 ' + attempt.lives + ' 顆愛心');
-  byId('hint').disabled = !attempt.hints || !attempt.lives || attempt.complete;
-  byId('hint').textContent = '✧ 提示 (' + attempt.hints + ')';
+  const hintsLeft = 2 - attempt.hinted.length;
+  byId('hint').disabled = !hintsLeft || !attempt.lives || attempt.complete;
+  byId('hint').textContent = '✧ 提示 (' + hintsLeft + ')';
+  byId('reset').hidden = attempt.complete;
+  byId('nextFree').hidden = attempt.kind !== 'free';
   byId('catMode').setAttribute('aria-pressed', mode === 'cat');
   byId('markMode').setAttribute('aria-pressed', mode === 'mark');
   board.classList.toggle('marking', mode === 'mark' && attempt.lives > 0 && !attempt.complete);
   byId('status').textContent = message ?? (attempt.complete ? '所有貓咪都找到了！' : !attempt.lives ? '愛心用完了，可以重玩這一關。' : mode === 'cat' ? '點選格子，找出藏起來的貓咪。' : '按住並拖曳可標記多格，從 × 開始拖曳可連續取消。');
-  store();
+  if (persist) store();
 }
 
 function setMark(cell, marked) {
@@ -169,6 +203,16 @@ function reveal(cell, message) {
   attempt.marks = attempt.marks.filter(mark => mark !== cell);
   attempt.found.push(cell);
   attempt.complete = attempt.found.length === size;
+  if (attempt.complete) {
+    attempt.finishedAt = Date.now();
+    const seconds = attempt.kind === 'daily' ? elapsedSeconds(attempt) : null;
+    const score = scoreFor(size, attempt.hinted.length, seconds);
+    save.history[attempt.id] = {
+      kind: attempt.kind, day: attempt.day, size, hints: attempt.hinted.length, seconds,
+      finishedAt: attempt.finishedAt, ...score
+    };
+    tick();
+  }
   render(attempt.complete ? undefined : message);
   if (attempt.complete) showResult(true);
 }
@@ -211,55 +255,96 @@ function play(cell, action) {
   if (!attempt.lives) showResult(false, reason);
 }
 
+function restart() {
+  if (attempt.complete) return;
+  attempt.found = [...attempt.hinted];
+  attempt.marks = [];
+  attempt.lives = 3;
+  mode = 'cat';
+  render();
+}
+
 function showResult(won, reason) {
-  const last = tier === levels.length - 1 && index === levels[tier].length - 1;
   byId('resultTitle').textContent = won ? '找到所有貓咪了！' : '再試一次？';
-  byId('resultText').textContent = won ? '這一關已完成。' : reason + '愛心用完了，重玩會恢復三顆愛心。';
-  byId('resultAction').textContent = won ? (last ? '選擇關卡' : '下一關') : '重玩本關';
+  const record = save.history[attempt.id];
+  const daily = attempt.kind === 'daily';
+  byId('resultText').textContent = won
+    ? '本關獲得 ' + record.points + ' 分' + (daily ? '（計時倍率 ×' + record.multiplier + '）' : '') + '。'
+    : reason + '愛心用完了，重玩會恢復三顆愛心。';
+  byId('resultAction').textContent = won ? (daily ? '返回首頁' : '再玩一關') : '重玩本關';
   byId('resultAction').onclick = () => {
     byId('resultDialog').close();
-    if (!won) load(tier, index, true);
-    else if (last) openLevels();
-    else if (index + 1 < levels[tier].length) load(tier, index + 1);
-    else load(tier + 1, 0);
+    if (!won) restart();
+    else if (daily) showHome();
+    else start('free', true);
   };
   byId('resultDialog').showModal();
 }
 
-function openLevels() {
-  const list = byId('levelList');
-  list.replaceChildren();
-  levels.forEach((group, groupIndex) => {
-    const title = document.createElement('h3');
-    title.textContent = tiers[groupIndex] + ' · ' + (5 + groupIndex * 2) + ' × ' + (5 + groupIndex * 2);
-    const buttons = document.createElement('div');
-    buttons.className = 'level-buttons';
-    group.forEach((_, levelIndex) => {
-      const button = document.createElement('button');
-      const number = groupIndex * levels[0].length + levelIndex + 1;
-      const completed = save.puzzles[groupIndex + ':' + levelIndex]?.complete;
-      button.className = groupIndex === tier && levelIndex === index ? 'primary' : 'outline';
-      button.textContent = number + (completed ? ' ✓' : '');
-      button.addEventListener('click', () => {
-        byId('levelsDialog').close();
-        load(groupIndex, levelIndex);
-      });
-      buttons.append(button);
-    });
-    list.append(title, buttons);
-  });
-  byId('levelsDialog').showModal();
+function showHome() {
+  syncSave();
+  byId('startScreen').hidden = false;
+  byId('gameScreen').hidden = true;
+  byId('goHome').hidden = true;
+  byId('startStatus').textContent = '';
+  byId('freePlay').textContent = save.free && !save.free.complete ? '繼續自由遊玩' : '自由遊玩';
+  const today = save.daily[dateKey()];
+  byId('dailyState').textContent = today?.complete ? '今日關卡已完成，可查看結果。' : today ? '今日關卡已開始，可繼續挑戰。' : '今日關卡尚未開始。';
+  const records = Object.values(save.history).sort((a, b) => b.finishedAt - a.finishedAt);
+  const total = records.reduce((sum, record) => sum + record.points, 0);
+  byId('totals').textContent = '累積完成 ' + records.length + ' 關 · 總分 ' + total;
+  byId('emptyHistory').hidden = records.length > 0;
+  const history = byId('history');
+  history.replaceChildren();
+  for (const record of records) {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    const score = document.createElement('strong');
+    label.textContent = (record.day ?? dateKey(new Date(record.finishedAt))) + ' · ' +
+      (record.kind === 'daily' ? '每日計時' : '自由遊玩') + ' · ' + record.size + ' × ' + record.size +
+      ' · 提示 ' + record.hints + ' 次' + (record.seconds == null ? '' : ' · ' + record.seconds + ' 秒');
+    score.textContent = record.points + ' 分';
+    row.append(label, score);
+    history.append(row);
+  }
+  byId('startTitle').focus();
 }
 
-byId('openLevels').onclick = openLevels;
-byId('reset').onclick = () => { if (attempt) load(tier, index, true); };
+function start(kind, fresh = false) {
+  syncSave();
+  const today = dateKey();
+  const game = kind === 'daily'
+    ? (save.daily[today] ??= makeAttempt(kind, today))
+    : (!fresh && save.free && !save.free.complete ? save.free : (save.free = makeAttempt(kind)));
+  openGame(game);
+}
+
+byId('goHome').onclick = showHome;
+byId('freePlay').onclick = () => start('free');
+byId('dailyPlay').onclick = () => start('daily');
+byId('nextFree').onclick = () => start('free', true);
+byId('reset').onclick = restart;
 byId('catMode').onclick = () => { if (attempt) { mode = 'cat'; render(); } };
 byId('markMode').onclick = () => { if (attempt) { mode = 'mark'; render(); } };
 byId('hint').onclick = () => {
-  if (!attempt || attempt.complete || !attempt.lives || !attempt.hints) return;
-  attempt.hints--;
-  reveal(cats.find(cell => !attempt.found.includes(cell)), '提示已幫你找到一隻貓咪。');
+  if (!attempt || attempt.complete || !attempt.lives || attempt.hinted.length >= 2) return;
+  const remaining = cats.filter(cell => !attempt.found.includes(cell));
+  const cell = remaining[Math.floor(Math.random() * remaining.length)];
+  attempt.hinted.push(cell);
+  reveal(cell, '提示已幫你找到一隻貓咪。');
 };
-const [savedTier, savedIndex] = save.current;
-if (levels[savedTier]?.[savedIndex]) load(savedTier, savedIndex);
-else load(0, 0);
+window.addEventListener('storage', event => {
+  if (event.key !== storageKey) return;
+  if (byId('gameScreen').hidden) {
+    showHome();
+    return;
+  }
+  syncSave();
+  const updated = attempt.kind === 'daily' ? save.daily[attempt.day] : save.free;
+  if (updated?.id !== attempt.id) return;
+  attempt = updated;
+  render(undefined, false);
+  tick();
+});
+setInterval(tick, 250);
+showHome();

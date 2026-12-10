@@ -7,23 +7,42 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:">
 <title>貓咪花園 · 邏輯益智遊戲</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=4">
-<script defer src="puzzles.js?v=3"></script>
-<script defer src="levels.js?v=3"></script>
-<script defer src="game.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script defer src="puzzles.js?v=5"></script>
+<script defer src="game.js?v=5"></script>
 </head>
 <body>
 <header class="top"><div class="top-inner">
   <div class="brand"><span class="brand-icon" aria-hidden="true">🐾</span><span>貓咪花園<small>CAT GARDEN</small></span></div>
-  <button class="outline" id="openLevels">▦ <span>關卡選擇</span></button>
+  <button class="outline" id="goHome" hidden>← <span>首頁</span></button>
 </div></header>
-<main>
+<main id="startScreen" class="start">
+  <section class="play" aria-labelledby="startTitle">
+    <h1 id="startTitle" tabindex="-1">選擇遊玩模式</h1>
+    <div class="mode-choices">
+      <button id="freePlay" class="primary">自由遊玩</button>
+      <button id="dailyPlay" class="outline">每日計時</button>
+    </div>
+    <p id="dailyState"></p>
+    <p class="daily-rules">每日一關。3 分鐘內 ×5、5 分鐘內 ×3、10 分鐘內 ×2，超過 10 分鐘 ×1。</p>
+    <p class="daily-rules">每關有兩次提示，每用一次先扣 10 分。</p>
+    <p id="startStatus" role="status"></p>
+  </section>
+  <section class="guide" aria-labelledby="historyTitle">
+    <h2 id="historyTitle">遊玩紀錄</h2>
+    <p id="totals"></p>
+    <p id="emptyHistory">完成第一關後，成績會出現在這裡。</p>
+    <ul id="history"></ul>
+  </section>
+</main>
+<main id="gameScreen" hidden>
   <section class="play" aria-labelledby="levelTitle">
     <div class="game-top">
-      <div><span class="eyebrow" id="difficulty"></span><h1 id="levelTitle">第 1 關</h1></div>
+      <div><span class="eyebrow" id="difficulty"></span><h1 id="levelTitle" tabindex="-1">第 1 關</h1></div>
       <div class="stats">
         <div class="stat"><span aria-hidden="true">🐱</span> <strong id="progress"></strong></div>
         <div class="stat hearts" id="hearts"></div>
+        <div class="stat" id="timer" aria-label="已遊玩時間" hidden></div>
       </div>
     </div>
     <div class="board-wrap"><div id="board" aria-label="遊戲棋盤"></div></div>
@@ -33,6 +52,7 @@
       <button id="hint" class="outline"><span aria-hidden="true">✧</span> 提示</button>
     </div>
     <div class="game-bottom"><p id="status" role="status"></p><button class="text-button" id="reset">↻ 重玩</button></div>
+    <button id="nextFree" class="outline" hidden>換一關</button>
   </section>
   <aside>
     <section class="guide" aria-labelledby="rulesTitle">
@@ -47,7 +67,7 @@
   </aside>
 </main>
 <footer>貓咪花園 <span>✦</span> 瀏覽器自動儲存進度</footer>
-<dialog id="levelsDialog"><div class="dialog-heading"><h2>關卡選擇</h2><form method="dialog"><button class="outline" aria-label="關閉">×</button></form></div><div id="levelList"></div></dialog>
+
 <dialog id="resultDialog"><div class="dialog-heading"><h2 id="resultTitle"></h2><form method="dialog"><button class="outline" aria-label="關閉">×</button></form></div><p id="resultText"></p><button class="primary" id="resultAction"></button></dialog>
 </body>
 </html>
