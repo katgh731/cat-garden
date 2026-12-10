@@ -25,11 +25,19 @@ function createAttempt() {
 }
 
 function load(nextTier, nextIndex, restart = false) {
+  const nextSize = 5 + 2 * nextTier;
+  const nextRegions = [...levels[nextTier][nextIndex]].map(Number);
+  const solutions = solve(nextRegions, nextSize);
+  if (solutions.length !== 1) {
+    const number = nextTier * levels[0].length + nextIndex + 1;
+    byId('status').textContent = '第 ' + number + ' 關沒有唯一解，無法開啟。';
+    return;
+  }
   tier = nextTier;
   index = nextIndex;
-  size = 5 + 2 * tier;
-  regions = [...levels[tier][index]].map(Number);
-  [cats] = solve(regions, size, 1);
+  size = nextSize;
+  regions = nextRegions;
+  [cats] = solutions;
   given = index === 0 ? [cats[Math.floor(size / 2)]] : [];
   const key = tier + ':' + index;
   if (restart || !save.puzzles[key]) save.puzzles[key] = createAttempt();
@@ -168,11 +176,11 @@ function openLevels() {
 }
 
 byId('openLevels').onclick = openLevels;
-byId('reset').onclick = () => load(tier, index, true);
-byId('catMode').onclick = () => { mode = 'cat'; render(); };
-byId('markMode').onclick = () => { mode = 'mark'; render(); };
+byId('reset').onclick = () => { if (attempt) load(tier, index, true); };
+byId('catMode').onclick = () => { if (attempt) { mode = 'cat'; render(); } };
+byId('markMode').onclick = () => { if (attempt) { mode = 'mark'; render(); } };
 byId('hint').onclick = () => {
-  if (attempt.complete || !attempt.lives || !attempt.hints) return;
+  if (!attempt || attempt.complete || !attempt.lives || !attempt.hints) return;
   attempt.hints--;
   reveal(cats.find(cell => !attempt.found.includes(cell)), '提示已幫你找到一隻貓咪。');
 };
