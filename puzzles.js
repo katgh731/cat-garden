@@ -12,7 +12,7 @@ function solve(regions, size, limit = 2) {
       const columnBit = 1 << column;
       const regionBit = 1 << regions[row * size + column];
       if ((usedColumns & columnBit) || (usedRegions & regionBit)) continue;
-      if (row > 0 && Math.abs(columns[row - 1] - column) <= 1) continue;
+      // One cat per row and column already excludes edge neighbors.
       columns[row] = column;
       search(row + 1, usedColumns | columnBit, usedRegions | regionBit);
     }
@@ -34,33 +34,61 @@ function makePuzzle(size, seed) {
     index % size > 0 ? index - 1 : -1,
     index % size < size - 1 ? index + 1 : -1
   ].filter(next => next >= 0));
-  for (;;) {
-    const columns = cells.slice(0, size);
-    for (let index = size - 1; index > 0; index--) {
-      const other = pick(index + 1);
-      [columns[index], columns[other]] = [columns[other], columns[index]];
-    }
-    if (columns.some((column, row) => row && Math.abs(column - columns[row - 1]) <= 1)) continue;
+  const regions = cells.map(() => -1);
+  const cats = new Set();
+  const layers = [];
+  let top = 0;
+  let bottom = size - 1;
+  let left = 0;
+  let right = size - 1;
 
-    const regions = cells.map(() => -1);
-    const frontier = [];
-    function claim(index, region) {
-      regions[index] = region;
-      for (const next of neighbors[index]) {
-        if (regions[next] === -1) frontier.push([next, region]);
+  // Remove a corner and its row and column. On the remaining square,
+  // each layer's corner will be the only eligible cell of its color.
+  for (let region = 0; region < size; region++) {
+    const row = pick(2) ? top++ : bottom--;
+    const column = pick(2) ? left++ : right--;
+    const cat = row * size + column;
+    regions[cat] = region;
+    cats.add(cat);
+    const strip = [];
+    for (let col = left; col <= right; col++) strip.push(row * size + col);
+    for (let r = top; r <= bottom; r++) strip.push(r * size + column);
+    layers.push({ region, strip });
+  }
+
+  // Grow regions outward through the removed rows and columns.
+  for (const { region, strip } of layers.reverse()) {
+    while (strip.length) {
+      const index = pick(strip.length);
+      const cell = strip[index];
+      const choices = neighbors[cell].filter(next => regions[next] > region);
+      regions[cell] = regions[choices[pick(choices.length)]];
+      strip.splice(index, 1);
+    }
+  }
+
+  function isConnected(region) {
+    const visited = new Set([regions.indexOf(region)]);
+    for (const cell of visited) {
+      for (const next of neighbors[cell]) {
+        if (regions[next] === region) visited.add(next);
       }
     }
-    columns.forEach((column, row) => claim(row * size + column, row));
-    while (frontier.length) {
-      const index = pick(frontier.length);
-      const [cell, region] = frontier[index];
-      const last = frontier.pop();
-      if (index < frontier.length) frontier[index] = last;
-      if (regions[cell] === -1) claim(cell, region);
-    }
-    const solutions = solve(regions, size);
-    if (solutions.length === 1) return { regions, cats: solutions[0] };
+    return visited.size === regions.filter(value => value === region).length;
   }
+
+  // Vary the shapes while retaining connectivity and the sole solution.
+  for (let attempt = 0; attempt < cells.length * 8; attempt++) {
+    const cell = pick(cells.length);
+    if (cats.has(cell)) continue;
+    const previous = regions[cell];
+    const nearby = neighbors[cell];
+    const replacement = regions[nearby[pick(nearby.length)]];
+    if (replacement === previous) continue;
+    regions[cell] = replacement;
+    if (!isConnected(previous) || solve(regions, size).length !== 1) regions[cell] = previous;
+  }
+  return { regions, cats: solve(regions, size)[0] };
 }
 
 if (typeof module !== 'undefined') module.exports = { solve, makePuzzle };

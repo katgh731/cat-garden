@@ -13,9 +13,7 @@ function legalRowAndColumnLayouts(size) {
   const layouts = [];
   function permute(row) {
     if (row === size) {
-      if (columns.every((column, index) => index === 0 || Math.abs(column - columns[index - 1]) > 1)) {
-        layouts.push(columns.map((column, index) => index * size + column));
-      }
+      layouts.push(columns.map((column, index) => index * size + column));
       return;
     }
     for (let next = row; next < size; next++) {
@@ -38,10 +36,23 @@ for (const [tier, size] of [5, 7, 9].entries()) {
       assert.equal(regions.length, size ** 2, level);
       assert(regions.every(region => Number.isInteger(region) && region >= 0 && region < size), level);
       assert.equal(new Set(regions).size, size, level);
+      for (let region = 0; region < size; region++) {
+        const visited = new Set([regions.indexOf(region)]);
+        for (const cell of visited) {
+          const neighbors = [cell - size, cell + size];
+          if (cell % size > 0) neighbors.push(cell - 1);
+          if (cell % size < size - 1) neighbors.push(cell + 1);
+          for (const next of neighbors) {
+            if (regions[next] === region) visited.add(next);
+          }
+        }
+        assert.equal(visited.size, regions.filter(value => value === region).length, level);
+      }
 
       const matches = layouts.filter(layout => new Set(layout.map(cell => regions[cell])).size === size);
       assert.equal(matches.length, 1, level);
       assert.deepEqual(solve(regions, size), matches, level);
+      assert(matches[0].some((cell, row) => row > 0 && Math.abs(cell % size - matches[0][row - 1] % size) === 1), level);
     }
   });
 }

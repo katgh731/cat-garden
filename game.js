@@ -5,7 +5,7 @@ const board = byId('board');
 const palette = ['#e7c9fb','#fbd3db','#c7ebd7','#ffe5a8','#c9ddfa','#fecfb4','#aee5e5','#f8c6ed','#dceaa9'];
 const names = ['薰衣草紫','玫瑰粉','薄荷綠','蜂蜜黃','晴空藍','蜜桃橘','湖水青','蘭花粉','嫩芽綠'];
 const tiers = ['入門','進階','挑戰'];
-const storageKey = 'cat-garden-v1';
+const storageKey = 'cat-garden-v2';
 let save = { current: [0, 0], puzzles: {} };
 try {
   const stored = JSON.parse(localStorage.getItem(storageKey));
@@ -119,12 +119,8 @@ function describeMistake(cell) {
   for (const other of attempt.found) {
     const otherRow = Math.floor(other / size);
     const otherColumn = other % size;
-    const position = '第 ' + (otherRow + 1) + ' 列第 ' + (otherColumn + 1) + ' 欄的貓咪';
     if (row === otherRow) return '這一橫列已有貓咪。';
     if (column === otherColumn) return '這一直欄已有貓咪。';
-    if (Math.abs(row - otherRow) === 1 && Math.abs(column - otherColumn) === 1) {
-      return '這格與' + position + '斜角相鄰。';
-    }
     if (regions[cell] === regions[other]) return '這個色區已有貓咪。';
   }
   return '在這格放貓後，剩下的格子無法同時滿足三條規則。';
