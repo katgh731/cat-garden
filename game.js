@@ -14,6 +14,7 @@ try {
 
 let tier, index, size, regions, cats, given, attempt;
 let mode = 'cat';
+let stroke;
 const cellButtons = [];
 
 function store() {
@@ -44,6 +45,7 @@ function load(nextTier, nextIndex, restart = false) {
   attempt = save.puzzles[key];
   save.current = [tier, index];
   mode = 'cat';
+  stroke = undefined;
   byId('difficulty').textContent = tiers[tier] + ' · ' + size + ' × ' + size;
   byId('levelTitle').textContent = '第 ' + (tier * levels[0].length + index + 1) + ' 關';
   board.style.setProperty('--size', size);
@@ -62,10 +64,12 @@ function load(nextTier, nextIndex, restart = false) {
       if (previous) previous.tabIndex = -1;
       button.tabIndex = 0;
     });
-    button.addEventListener('click', () => play(cell, mode));
+    button.addEventListener('click', event => {
+      if (mode === 'cat' || event.detail === 0) play(cell, mode);
+    });
     button.addEventListener('contextmenu', event => {
       event.preventDefault();
-      play(cell, 'mark');
+      if (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents && !stroke) play(cell, 'mark');
     });
     button.addEventListener('keydown', event => {
       const next = {
@@ -101,9 +105,65 @@ function render(message) {
   byId('hint').textContent = '✧ 提示 (' + attempt.hints + ')';
   byId('catMode').setAttribute('aria-pressed', mode === 'cat');
   byId('markMode').setAttribute('aria-pressed', mode === 'mark');
-  byId('status').textContent = message ?? (attempt.complete ? '所有貓咪都找到了！' : !attempt.lives ? '愛心用完了，可以重玩這一關。' : mode === 'cat' ? '點選格子，找出藏起來的貓咪。' : '點一下標記，再點一下取消。');
+  board.classList.toggle('marking', mode === 'mark' && attempt.lives > 0 && !attempt.complete);
+  byId('status').textContent = message ?? (attempt.complete ? '所有貓咪都找到了！' : !attempt.lives ? '愛心用完了，可以重玩這一關。' : mode === 'cat' ? '點選格子，找出藏起來的貓咪。' : '按住並拖曳可標記多格，從 × 開始拖曳可連續取消。');
   store();
 }
+
+function setMark(cell, marked) {
+  if (attempt.found.includes(cell)) return false;
+  const index = attempt.marks.indexOf(cell);
+  if (marked === (index >= 0)) return false;
+  if (marked) attempt.marks.push(cell);
+  else attempt.marks.splice(index, 1);
+  return true;
+}
+
+board.addEventListener('pointerdown', event => {
+  if (!board.classList.contains('marking') || stroke || !event.isPrimary || event.button !== 0) return;
+  const button = event.target.closest('.cell');
+  const cell = cellButtons.indexOf(button);
+  if (cell < 0 || attempt.found.includes(cell)) return;
+  event.preventDefault();
+  board.setPointerCapture(event.pointerId);
+  stroke = {
+    id: event.pointerId,
+    marked: !attempt.marks.includes(cell),
+    x: event.clientX,
+    y: event.clientY,
+    step: Math.max(1, button.getBoundingClientRect().width / 4)
+  };
+  if (setMark(cell, stroke.marked)) render();
+});
+
+function extendStroke(event) {
+  if (stroke?.id !== event.pointerId || !board.classList.contains('marking')) return;
+  const dx = event.clientX - stroke.x;
+  const dy = event.clientY - stroke.y;
+  // Sample between events so a fast sweep still reaches intervening cells.
+  const steps = Math.ceil(Math.hypot(dx, dy) / stroke.step);
+  let changed = false;
+  for (let step = 1; step <= steps; step++) {
+    const hit = document.elementFromPoint(stroke.x + dx * step / steps, stroke.y + dy * step / steps);
+    const cell = cellButtons.indexOf(hit?.closest('.cell'));
+    if (cell >= 0 && setMark(cell, stroke.marked)) changed = true;
+  }
+  stroke.x = event.clientX;
+  stroke.y = event.clientY;
+  if (changed) render();
+}
+
+function endStroke(event) {
+  if (stroke?.id === event.pointerId) stroke = undefined;
+}
+
+board.addEventListener('pointermove', extendStroke);
+board.addEventListener('pointerup', event => {
+  extendStroke(event);
+  endStroke(event);
+});
+board.addEventListener('pointercancel', endStroke);
+board.addEventListener('lostpointercapture', endStroke);
 
 function reveal(cell, message) {
   attempt.marks = attempt.marks.filter(mark => mark !== cell);
@@ -132,10 +192,8 @@ function describeMistake(cell) {
 
 function play(cell, action) {
   if (attempt.complete || !attempt.lives || attempt.found.includes(cell)) return;
-  const mark = attempt.marks.indexOf(cell);
   if (action === 'mark') {
-    if (mark >= 0) attempt.marks.splice(mark, 1);
-    else attempt.marks.push(cell);
+    setMark(cell, !attempt.marks.includes(cell));
     render();
     return;
   }
@@ -143,7 +201,7 @@ function play(cell, action) {
     reveal(cell, '找到一隻貓咪！');
     return;
   }
-  if (mark < 0) attempt.marks.push(cell);
+  setMark(cell, true);
   attempt.lives--;
   const button = cellButtons[cell];
   button.classList.add('mistake');

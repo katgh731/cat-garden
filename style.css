@@ -24,6 +24,7 @@ h1{font-size:31px;line-height:1.25;margin-top:5px}
 .hearts .lost{color:#796c86}
 .board-wrap{display:grid;place-items:center;background:#f6f1fa;padding:14px;margin:19px 0 15px;border-radius:17px}
 #board{width:min(100%,410px);display:grid;gap:4px;grid-template-columns:repeat(var(--size),minmax(0,1fr));container-type:inline-size}
+#board.marking{touch-action:none;user-select:none;-webkit-user-select:none}
 .cell{position:relative;display:grid;place-items:center;padding:0;aspect-ratio:1;min-width:0;border:0;border-radius:9px;background:var(--tile);line-height:1;color:#3e3356;box-shadow:inset 0 -3px #2d25411b;font-size:calc(63cqw / var(--size))}
 .cell .region-number{position:absolute;left:9%;top:8%;font-size:clamp(8px,calc(20cqw / var(--size)),12px);font-weight:850;color:#302841}
 .cell.marked .symbol{opacity:.72;font-weight:550}
