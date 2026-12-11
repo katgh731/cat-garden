@@ -73,11 +73,19 @@ function openGame(game) {
   stroke = undefined;
   byId('difficulty').textContent = game.kind === 'daily' ? game.day : '隨機關卡';
   byId('levelTitle').textContent = size + ' × ' + size;
-  byId('timer').hidden = game.kind !== 'daily';
+  byId('timerMetric').hidden = game.kind !== 'daily';
   byId('startScreen').hidden = true;
   byId('gameScreen').hidden = false;
   byId('goHome').hidden = false;
   board.style.setProperty('--size', size);
+  const regionProgress = byId('regionProgress');
+  const markers = Array.from({ length: size }, (_, region) => {
+    const marker = document.createElement('li');
+    marker.style.setProperty('--tile', palette[region]);
+    marker.textContent = region + 1;
+    return marker;
+  });
+  regionProgress.replaceChildren(...markers);
   cellButtons.length = 0;
   board.replaceChildren();
   regions.forEach((region, cell) => {
@@ -130,9 +138,17 @@ function render(message, persist = true) {
     button.setAttribute('aria-label', '第 ' + (Math.floor(cell / size) + 1) + ' 橫列，第 ' + (cell % size + 1) + ' 直欄，' + '色區 ' + (regions[cell] + 1) + state);
   });
   byId('progress').textContent = attempt.found.length + ' / ' + size;
+  const foundRegions = new Set(attempt.found.map(cell => regions[cell]));
+  Array.from(byId('regionProgress').children).forEach((marker, region) => {
+    const found = foundRegions.has(region);
+    marker.classList.toggle('found', found);
+    marker.textContent = found ? '✓' : region + 1;
+    marker.setAttribute('aria-label', '色區 ' + (region + 1) + (found ? '，已找到' : '，尚未找到'));
+  });
+  byId('gameScore').textContent = totalPoints().toLocaleString();
   const hintsLeft = 2 - attempt.hinted.length;
   byId('hint').disabled = !hintsLeft || attempt.complete;
-  byId('hint').textContent = '✧ 提示 (' + hintsLeft + ')';
+  byId('hintLabel').textContent = '提示 (' + hintsLeft + ')';
   byId('reset').hidden = attempt.complete;
   byId('nextFree').hidden = attempt.kind !== 'free';
   byId('catMode').setAttribute('aria-pressed', mode === 'cat');
@@ -273,6 +289,10 @@ function showResult() {
   byId('resultDialog').showModal();
 }
 
+function totalPoints() {
+  return Object.values(save.history).reduce((sum, record) => sum + record.points, 0);
+}
+
 function showHome() {
   syncSave();
   byId('startScreen').hidden = false;
@@ -283,7 +303,7 @@ function showHome() {
   const today = save.daily[dateKey()];
   byId('dailyState').textContent = today?.complete ? '今日關卡已完成，可查看結果。' : today ? '今日關卡已開始，可繼續挑戰。' : '今日關卡尚未開始。';
   const records = Object.values(save.history).sort((a, b) => b.finishedAt - a.finishedAt);
-  const total = records.reduce((sum, record) => sum + record.points, 0);
+  const total = totalPoints();
   byId('totals').textContent = '累積完成 ' + records.length + ' 關 · 總分 ' + total;
   byId('emptyHistory').hidden = records.length > 0;
   const history = byId('history');
